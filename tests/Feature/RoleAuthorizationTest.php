@@ -28,12 +28,12 @@ class RoleAuthorizationTest extends TestCase
 
     public function test_admin_user_can_create_new_roles(): void
     {
-        $adminRole = Role::query()->create(['name' => 'admin', 'description' => 'Full access to the API.']);
+        $adminRole = $this->createRoleWithPermissions('admin', ['roles.create']);
 
         $admin = User::factory()->create();
         $admin->roles()->attach($adminRole->id);
 
-        Sanctum::actingAs($admin, ['*']);
+        Sanctum::actingAs($admin, ['roles.create']);
 
         $this->postJson('/api/roles', [
             'name' => 'manager',
@@ -46,7 +46,7 @@ class RoleAuthorizationTest extends TestCase
 
     public function test_role_permissions_can_be_synced(): void
     {
-        $adminRole = Role::query()->create(['name' => 'admin', 'description' => 'Full access to the API.']);
+        $adminRole = $this->createRoleWithPermissions('admin', ['roles.permissions.update']);
         $managerRole = Role::query()->create(['name' => 'manager', 'description' => 'Manager role.']);
         $targetPermission = Permission::query()->create([
             'name' => 'users.roles.update',
@@ -56,7 +56,7 @@ class RoleAuthorizationTest extends TestCase
         $admin = User::factory()->create();
         $admin->roles()->attach($adminRole->id);
 
-        Sanctum::actingAs($admin, ['*']);
+        Sanctum::actingAs($admin, ['roles.permissions.update']);
 
         $this->putJson('/api/roles/'.$managerRole->id.'/permissions', [
             'permissions' => ['users.roles.update'],
@@ -72,16 +72,52 @@ class RoleAuthorizationTest extends TestCase
 
     public function test_new_roles_start_without_permissions_until_assigned(): void
     {
-        $adminRole = Role::query()->create(['name' => 'admin', 'description' => 'Full access to the API.']);
+        $adminRole = $this->createRoleWithPermissions('admin', ['roles.create']);
         $admin = User::factory()->create();
         $admin->roles()->attach($adminRole->id);
 
-        Sanctum::actingAs($admin, ['*']);
+        Sanctum::actingAs($admin, ['roles.create']);
 
         $this->postJson('/api/roles', [
             'name' => 'support',
             'description' => 'Support role.',
         ])->assertCreated()
             ->assertJsonPath('data.permissions', []);
+    }
+
+    public function test_admin_role_without_permissions_is_not_a_bypass(): void
+    {
+        $adminRole = Role::query()->create(['name' => 'admin', 'description' => 'Full access to the API.']);
+        $admin = User::factory()->create();
+        $admin->roles()->attach($adminRole->id);
+
+        Sanctum::actingAs($admin, ['*']);
+
+        $this->getJson('/api/roles')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Forbidden. Insufficient permissions.');
+    }
+
+    /**
+     * @param  array<string>  $permissionNames
+     */
+    private function createRoleWithPermissions(string $roleName, array $permissionNames): Role
+    {
+        $role = Role::query()->create([
+            'name' => $roleName,
+            'description' => 'Role for permission tests.',
+        ]);
+
+        foreach ($permissionNames as $permissionName) {
+            Permission::query()->firstOrCreate([
+                'name' => $permissionName,
+            ], [
+                'description' => $permissionName,
+            ]);
+        }
+
+        $role->syncPermissions($permissionNames);
+
+        return $role;
     }
 }

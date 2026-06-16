@@ -24,7 +24,7 @@ php artisan migrate --seed
   - Email: `admin@example.com`
   - Password: `admin`
   - Role: `admin`
-  - Access: administrative bypass to manage roles and permissions
+  - Access: seeded with the current permission catalog and governed by role permissions like any other user
 - Basic user: `test@example.com` / `password` (role: `user`)
 
 3. API endpoints:

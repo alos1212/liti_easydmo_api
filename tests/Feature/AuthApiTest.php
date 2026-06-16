@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Dmo;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,7 +34,7 @@ class AuthApiTest extends TestCase
                 'data' => [
                     'token',
                     'token_type',
-                    'user' => ['id', 'name', 'username', 'email', 'roles', 'permissions'],
+                    'user' => ['id', 'name', 'username', 'email', 'roles', 'permissions', 'dmo'],
                 ],
             ]);
 
@@ -45,11 +46,18 @@ class AuthApiTest extends TestCase
     public function test_user_can_login_with_username_and_fetch_profile(): void
     {
         $role = Role::query()->create(['name' => 'user', 'description' => 'Standard API access.']);
+        $dmo = Dmo::factory()->create([
+            'name' => 'Cartagena DMO',
+            'primary_color' => '#123456',
+            'secondary_color' => '#ABCDEF',
+            'title_color' => null,
+        ]);
 
         $user = User::factory()->create([
             'name' => 'John Doe',
             'username' => 'johndoe',
             'email' => 'john@example.com',
+            'dmo_id' => $dmo->id,
             'password' => 'Password123!',
         ]);
 
@@ -63,13 +71,20 @@ class AuthApiTest extends TestCase
 
         $loginResponse
             ->assertOk()
-            ->assertJsonPath('data.user.email', 'john@example.com');
+            ->assertJsonPath('data.user.email', 'john@example.com')
+            ->assertJsonPath('data.user.dmo.name', 'Cartagena DMO')
+            ->assertJsonPath('data.user.dmo.primary_color', '#123456')
+            ->assertJsonPath('data.user.dmo.title_color', '#FFFFFF')
+            ->assertJsonMissingPath('data.user.dmo.destination_name');
 
         Sanctum::actingAs($user, ['user']);
 
         $this->getJson('/api/auth/me')
             ->assertOk()
-            ->assertJsonPath('data.user.username', 'johndoe');
+            ->assertJsonPath('data.user.username', 'johndoe')
+            ->assertJsonPath('data.user.dmo.secondary_color', '#ABCDEF')
+            ->assertJsonPath('data.user.dmo.title_color', '#FFFFFF')
+            ->assertJsonMissingPath('data.user.dmo.destination_name');
     }
 
     public function test_user_can_login_with_email(): void

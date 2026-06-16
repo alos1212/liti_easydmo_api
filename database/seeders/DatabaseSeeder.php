@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -32,7 +33,10 @@ class DatabaseSeeder extends Seeder
 
         $adminUser->syncRoles(['admin']);
 
-        Role::query()->where('name', 'admin')->firstOrFail()->syncPermissions([]);
+        Role::query()
+            ->where('name', 'admin')
+            ->firstOrFail()
+            ->syncPermissions(Permission::query()->pluck('name')->all());
 
         User::query()->updateOrCreate(
             ['email' => 'test@example.com'],

@@ -101,7 +101,7 @@ class AuthController extends Controller
 
     private function authenticatedResponse(User $user, string $deviceName, int $status = 200): JsonResponse
     {
-        $token = $user->createToken($deviceName, $this->tokenAbilities($user))->plainTextToken;
+        $token = $user->createToken($deviceName, ['authenticated'])->plainTextToken;
 
         return new JsonResponse([
             'message' => 'Authenticated successfully.',
@@ -115,27 +115,18 @@ class AuthController extends Controller
 
     private function serializeUser(User $user): array
     {
+        $user->loadMissing(['roles:id,name', 'dmo']);
+        $user->loadMissing(['dmo.continent:id,name', 'dmo.country:id,name', 'dmo.state:id,name', 'dmo.city:id,name']);
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'username' => $user->username,
             'email' => $user->email,
-            'roles' => $user->roles()->pluck('name')->all(),
+            'roles' => $user->roles->pluck('name')->values()->all(),
             'permissions' => $user->permissionNames(),
+            'dmo' => $user->dmo ? $user->dmo->toApiArray() : null,
         ];
     }
 
-    /**
-     * @return array<string>
-     */
-    private function tokenAbilities(User $user): array
-    {
-        $permissions = $user->permissionNames();
-
-        if ($user->hasAnyRole(['admin'])) {
-            return ['*'];
-        }
-
-        return $permissions === [] ? ['authenticated'] : $permissions;
-    }
 }
